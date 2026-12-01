@@ -1,6 +1,6 @@
 # Adapter contract and verified boundaries
 
-Current overview updated 2026-10-09. Version numbers and live PASS reports below describe historical runs, not the currently installed CLI or a new acceptance result. Some old `evidence/` artifacts are not distributed with this checkout. Current offline results are in [tests/README](../tests/README.md).
+Current overview updated 2026-12-01. Version numbers and live PASS reports below describe historical runs, not the currently installed CLI or a new acceptance result. Some old `evidence/` artifacts are not distributed with this checkout. Current offline results are in [tests/README](../tests/README.md).
 
 ## Instance routing and Local LLM
 
@@ -60,3 +60,15 @@ Official references:
 ## Dot — approved unofficial, manual activation
 
 See [DOT-UNOFFICIAL.md](DOT-UNOFFICIAL.md) for pinned source, bounded adapter contract, per-action local consent, unsupported streaming/cancel/files/New, selected native identity, offline evidence and the exact human handoff. Startup makes no Dot call. The development agent has not launched live authentication; live acceptance remains blocked.
+
+## Cursor — official cursor-agent CLI (headless)
+
+`acw/adapters/cursor.py` runs the newest `%LOCALAPPDATA%\cursor-agent\versions\<ver>\` install directly as `node.exe index.js` (adapters never exec the `.cmd`/`.ps1` shims). `probe()` requires `--help` to expose `--print --output-format --resume --model --list-models --workspace`; live-verified against `2026.11.22-e9042b2` (274 models via `--list-models`, best-effort: catalog failure keeps Connect working). Send uses `-p --output-format stream-json --stream-partial-output --trust --workspace <cwd>` plus optional `--mode plan|ask`, `--model`, `--resume <native uuid>`; the prompt is a positional argv capped at ~20k chars, so long content must live in project files. stream-json is Claude-Code-shaped; `thinking` deltas are dropped per the hidden-reasoning policy and `system/init.model` is exposed as `runtime_model`. Login is Cursor-owned; the adapter never reads tokens. Headless tool permission is CLI-owned, so `supports_approval=False` — plan/ask read-only modes are the safety lever, and `--force/--yolo` are never passed. Live probe (2026-12-01) passed: connect, send, native session capture, context-keeping `--resume`, runtime model display.
+
+## Grok — xAI API (the Grok Bot desktop app has no CLI)
+
+`acw/adapters/grok.py` speaks OpenAI-compatible xAI: `GET /models` on Connect, `POST /chat/completions` with `stream:true` and SSE parsing until `[DONE]`. The API key is read **only** from a user-set environment variable (settings names it; default `XAI_API_KEY`); it is never persisted, echoed or logged, and error text passes through `redact_text`. Message history is kept per session in memory; an HTTP failure pops the just-appended user turn so retries do not duplicate context. No tools, files or approvals (`supports_tools=False`), therefore it can be a collaboration counterpart/second opinion but never the lead. Offline contract tests cover streaming, history, key-redaction and turn rollback; live acceptance needs the user's own key.
+
+## Sub-agent dispatch visibility
+
+One shared recognizer, `subagent_event()` in `acw/presentation.py` (`SUBAGENT_TOOLS` = Task / delegate_task / …), parses `tool_start`/`tool_result` payloads (`description`/`goal`, `subagent_type`, `model`, multi-task `tasks[]`) and labels dispatches 「⚡ 派工 · 子代理」/「⚡ 子代理結果」. It feeds both the transcript `EventCard` and the monitor's 「04 / SUBAGENTS」 trail; new dispatch tool names are added there only.

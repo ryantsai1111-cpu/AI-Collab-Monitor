@@ -17,7 +17,7 @@ import threading
 
 VERDICT = re.compile(r'(?P<bold>\*\*)?VERDICT[ \t]*[:：][ \t]*(?P<value>[A-Z_]+)(?(bold)\*\*)')
 MAX_FORWARD_CHARS = 12000
-TIMEOUTS = {'claude': 900, 'codex': 1800, 'dot': 1200, 'local': 900}
+TIMEOUTS = {'claude': 900, 'codex': 1800, 'dot': 1200, 'local': 900, 'cursor': 1800, 'grok': 600}
 DOT_POLL_SECONDS = 10
 _NOT_DISPATCHED = object()
 
@@ -55,7 +55,8 @@ STEP_NAMES = {'local_review': 'Hermes 第二意見', 'plan': 'Claude 規劃', 'r
               'review_work': 'G8毛 審查實作', 'final_review': 'Claude 最終審查', 'relay_changes': 'G8毛 轉交修改意見'}
 NEW_ROUND = ('replan', 'relay_changes')
 LOCAL_ROLES = (None, 'reviewer', 'implementer')
-ROLE_NAMES = {'claude': 'Claude', 'dot': 'G8毛', 'codex': 'Codex', 'local': 'Hermes'}
+ROLE_NAMES = {'claude': 'Claude', 'dot': 'G8毛', 'codex': 'Codex', 'local': 'Hermes',
+              'cursor': 'Cursor', 'grok': 'Grok'}
 
 
 @dataclass(frozen=True)
@@ -147,12 +148,12 @@ class Orchestrator:
             raise ValueError('Hermes 的角色不正確')
         if workflow not in ('direct', 'relay'):
             raise ValueError('協作流程不正確')
-        if lead not in core.agent_ids or core.provider(lead) not in ('claude', 'codex', 'local'):
+        if lead not in core.agent_ids or core.provider(lead) not in ('claude', 'codex', 'local', 'cursor'):
             raise ValueError('請選擇可派工的 Agent')
         self.role_names = {agent: core.agent_name(agent) for agent in core.agent_ids}
         self._lead = lead
         counterpart = implementer or ('codex' if core.provider(lead) == 'claude' else 'claude')
-        if counterpart not in core.agent_ids or core.provider(counterpart) not in ('claude', 'codex', 'local'):
+        if counterpart not in core.agent_ids or core.provider(counterpart) not in ('claude', 'codex', 'local', 'cursor', 'grok'):
             raise ValueError('請選擇可實作的 Agent')
         self._implementer = 'local' if local_role == 'implementer' else counterpart
         if self._implementer == lead or (local_role == 'reviewer' and 'local' in (lead, self._implementer)):

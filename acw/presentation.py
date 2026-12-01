@@ -105,3 +105,46 @@ def task_label(task, projects=()):
     context = project_label(project, projects) if project else '未知專案'
     title = compact(task.get('title')) or '未命名任務'
     return f'{title} · {task.get("status") or "狀態未知"} / {context} · {time_label(task.get("updated_at") or task.get("created_at"))}'
+
+
+# Backends that spawn child agents through a tool call; the dispatch is worth a
+# first-class line in the transcript and the collaboration dashboard.
+SUBAGENT_TOOLS = {'task', 'delegate_task', 'delegate', 'subagent', 'sub_agent',
+                  'spawn_agent', 'spawn_subagent', 'dispatch_subagent'}
+
+
+def subagent_event(kind, event):
+    """Recognize sub-agent dispatch tool calls; return (label, summary) or None."""
+    if kind not in ('tool_start', 'tool_result', 'tool'):
+        return None
+    name = str(event.get('name') or event.get('tool') or '').strip().lower()
+    if name not in SUBAGENT_TOOLS:
+        return None
+    payload = event.get('arguments') or event.get('input') or event.get('details') or {}
+    if not isinstance(payload, dict):
+        payload = {}
+    rows = payload.get('tasks')
+    rows = rows if isinstance(rows, list) and rows else [payload]
+    heads, goals, models = [], [], set()
+    for row in rows:
+        if not isinstance(row, dict):
+            if row:
+                goals.append(compact(row, 100))
+            continue
+        sub = str(row.get('subagent_type') or row.get('agent') or row.get('type') or '').strip()
+        if sub:
+            heads.append(sub)
+        goal = row.get('goal') or row.get('description') or row.get('prompt') or row.get('message') or ''
+        if goal:
+            goals.append(compact(goal, 110))
+        model = str(row.get('model') or '').strip()
+        if model:
+            models.add(model)
+    label = '⚡ 派工 · 子代理' if kind == 'tool_start' else '⚡ 子代理結果'
+    head = '、'.join(dict.fromkeys(heads)) or '子代理'
+    if len(rows) > 1:
+        head += f' ×{len(rows)}'
+    summary = head + ('：' + '；'.join(goals[:3]) if goals else '')
+    if models:
+        summary += '（模型：' + '、'.join(sorted(models)) + '）'
+    return {'label': label, 'summary': summary}

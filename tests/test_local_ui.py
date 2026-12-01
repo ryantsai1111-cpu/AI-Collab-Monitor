@@ -92,10 +92,10 @@ class LocalUiTests(unittest.TestCase):
 
     def test_auto_layout_four_visible_wide_one_visible_narrow_without_scroll(self):
         self.window.layout_mode.setCurrentIndex(self.window.layout_mode.findData('Auto'))
-        self.window.resize(1900, 950)
+        self.window.resize(1900 + 300 * (len(AGENTS) - 4), 950)
         self.settle()
         self.window.update_workspace_layout()
-        self.assertEqual(4, sum(panel.isVisible() for panel in self.window.panels.values()))
+        self.assertEqual(len(AGENTS), sum(panel.isVisible() for panel in self.window.panels.values()))
         for panel in self.window.panels.values():
             self.assertGreaterEqual(panel.width(), 300)
             self.assertTrue(panel.title.isVisible())
@@ -114,7 +114,7 @@ class LocalUiTests(unittest.TestCase):
         panel = self.window.panels['claude']
         card = MessageCard({'id': 'fixture-message', 'role': 'assistant', 'content': 'Fixture response'}, panel)
         labels = [action.text() for action in card.forward_button.menu().actions()]
-        self.assertEqual(['G8毛', 'Codex', 'Hermes'], labels)
+        self.assertEqual(['G8毛', 'Codex', 'Hermes', 'Cursor', 'Grok'], labels)
         menu = QMenu(self.window)
         self.window.populate_flow_menu(menu)
         self.assertEqual(4, len(menu.actions()))

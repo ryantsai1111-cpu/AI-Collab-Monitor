@@ -42,11 +42,16 @@ class LocalStoreTests(unittest.TestCase):
             for _ in range(2):
                 store = Store(temporary)
                 try:
-                    for table, new_column in (('projects', 'local_cwd'), ('tasks', 'local_session')):
+                    added = (('projects', 'local_cwd'), ('tasks', 'local_session'),
+                             ('tasks', 'cursor_session'), ('tasks', 'grok_session'))
+                    for table, new_column in added:
                         columns = [row['name'] for row in store.query(f'PRAGMA table_info({table})')]
                         self.assertEqual(1, columns.count(new_column))
+                    for table in ('projects', 'tasks'):
                         row = dict(store.db.execute(f'SELECT * FROM {table}').fetchone())
-                        self.assertEqual('', row.pop(new_column))
+                        for added_table, new_column in added:
+                            if added_table == table:
+                                self.assertEqual('', row.pop(new_column))
                         self.assertEqual(before[table], row)
                 finally:
                     store.close()
