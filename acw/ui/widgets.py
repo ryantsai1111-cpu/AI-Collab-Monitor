@@ -6,6 +6,7 @@ import re
 from datetime import datetime
 from typing import Any
 from .. import approvals
+from ..presentation import subagent_event
 from ..theme import CODE_BLOCK_BG, CODE_INLINE_BG, CODE_INLINE_FG, EVENT_COLOR, MUTED_COLOR
 
 from PySide6.QtCore import Qt, Signal, QObject, QRunnable
@@ -337,16 +338,22 @@ class EventCard(QFrame):
         request = approvals.describe(event.get("details")) if kind in APPROVAL_EVENTS else None
         if request:
             summary = request["tool"] + " · " + (request["command"] or request["path"] or "")
+        dispatch = subagent_event(kind, event)
+        if dispatch:
+            summary = dispatch["summary"]
         summary = ANSI_ESCAPE.sub("", str(summary)).strip()
         self.toggle = QToolButton()
-        self.toggle.setText(f"{EVENT_LABELS.get(kind, kind.replace('_', ' '))}  {(summary.splitlines() or [''])[0][:100]}")
+        self.toggle.setText(f"{dispatch['label'] if dispatch else EVENT_LABELS.get(kind, kind.replace('_', ' '))}  {(summary.splitlines() or [''])[0][:100]}")
+        if dispatch:
+            self.setProperty("subagent", True)
+            self.toggle.setToolTip((dispatch["label"] + "  " + dispatch["summary"])[:600])
         self.toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.toggle.setArrowType(Qt.RightArrow)
         # A long command must not widen the transcript past its viewport.
         self.toggle.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.toggle.setToolTip(summary[:600])
         self.toggle.setCheckable(True)
-        self.toggle.setStyleSheet(f"text-align: left; border: none; background: transparent; padding: 3px 2px; color: {'#ff9a90' if kind == 'error' else EVENT_COLOR};")
+        self.toggle.setStyleSheet(f"text-align: left; border: none; background: transparent; padding: 3px 2px; color: {'#ff9a90' if kind == 'error' else '#d9f99d' if dispatch else EVENT_COLOR};")
         layout.addWidget(self.toggle)
         detail = dict(event)
         if "output" in detail and (detail.get("output_stream") == "combined" or not ("stdout" in detail or "stderr" in detail)):

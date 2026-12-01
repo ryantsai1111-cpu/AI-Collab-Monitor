@@ -14,10 +14,9 @@ from functools import wraps
 from pathlib import Path
 from .security import sanitize, safe_file, is_secret_path, is_hidden_reasoning, safe_export_path, verify_screenshot, reject_link_ancestors
 from .store import Store, now, uid
-from .agents import load_instances, make_adapter
+from .agents import PROVIDERS as AGENTS, load_instances, make_adapter
 from .requests import RequestDispatcher
 
-AGENTS = ('claude','dot','codex','local')
 TASK_STATUSES = ('NEW','PLANNING','REVIEWING','READY','IMPLEMENTING','VERIFYING','WAITING_USER','BLOCKED','DONE','FAILED','CANCELLED')
 ARTIFACT_TYPES = {'diff','patch','test','test log','report','screenshot','jsonl','markdown'}
 ARTIFACT_SUFFIXES={'diff':'.diff','patch':'.patch','test':'.log','test log':'.log','report':'.txt','jsonl':'.jsonl','markdown':'.md'}
@@ -120,7 +119,7 @@ class WorkspaceCore:
     def create_agent_instance(self,provider,name,*,project_id=None):
         """Register a disconnected instance with a snapshot of provider settings."""
         if self._closed: raise RuntimeError('Workspace is closed')
-        if provider not in ('claude','codex','local'): raise ValueError('Unsupported agent provider')
+        if provider not in ('claude','codex','local','cursor','grok'): raise ValueError('Unsupported agent provider')
         name=sanitize(str(name)).strip()
         if not name or len(name)>80 or any(ord(c)<32 for c in name): raise ValueError('Invalid agent name')
         if project_id and not self.get_project(project_id): raise ValueError('Unknown project')

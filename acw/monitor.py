@@ -6,11 +6,12 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushBu
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import playbooks
-from .presentation import compact, time_label
+from .presentation import compact, subagent_event, time_label
 from .theme import MUTED_COLOR, RADIUS, SPACE, desktop_state_color
 
 ROLES = {'claude': ('Claude', '依本次任務分工'), 'codex': ('Codex', '依本次任務分工'),
-         'dot': ('G8毛', '可選複核'), 'local': ('Hermes', '可選協作')}
+         'dot': ('G8毛', '可選複核'), 'local': ('Hermes', '可選協作'),
+         'cursor': ('Cursor', '依本次任務分工'), 'grok': ('Grok', '對話／第二意見')}
 STATES = {'Connected': '已連線', 'Busy': '執行中', 'Disconnected': '未連線',
           'Offline': '離線', 'Error': '錯誤', 'Blocked': '受阻', 'Connecting': '連線中',
           'Stopping': '停止中', 'Interrupted': '已中斷'}
@@ -26,20 +27,52 @@ def collect_snapshot(core, panels, run=None):
         task, project = core.agent_task(agent) or {}, core.agent_project(agent) or {}
         sid = task.get(agent + '_session') or ''
         rows = core.store.query('SELECT title FROM sessions WHERE agent=? AND id=? LIMIT 1', (agent, sid)) if sid else []
+        adapter = core.adapters.get(agent)
+        try:
+            model = str(panels[agent].model.currentData() or '')
+        except Exception:
+            model = ''
+        model = (getattr(adapter, 'runtime_model', '') or '') or model or \
+                str((core.get_setting('agent.' + agent, {}) or {}).get('default_model') or '')
         roles.append(dict(agent=agent, role=playbooks.load(core, agent)['role'], name=core.agent_name(agent), provider=core.provider(agent), project=compact(project.get('name')) or '未選專案',
                           task=compact(task.get('title')) or '尚未開啟對話',
+                          model=compact(model, 60),
                           session=compact(rows[0]['title']) if rows and rows[0]['title'] and rows[0]['title'] != sid else ('已綁定對話' if sid else '尚未綁定對話'),
                           session_id=sid, task_id=task.get('id'), project_id=project.get('id'),
                           request_label=request['label'] if request and agent == core.requests.agent else '',
                           state=getattr(core.adapters.get(agent), 'state', 'Disconnected'),
                           approvals=len(panels[agent].pending_approval_events)))
+    subagents, done = [], set()
+    recent = core.store.query("SELECT * FROM events WHERE type IN ('tool_start','tool_result') "
+                              "ORDER BY timestamp DESC,rowid DESC LIMIT 300")
+    for row in recent:
+        payload = row.get('payload') or {}
+        if row['type'] == 'tool_result':
+            done.add((row['agent'], payload.get('tool_id')))
+    for row in recent:
+        if row['type'] != 'tool_start' or row['agent'] not in panels:
+            continue
+        payload = row.get('payload') or {}
+        info = subagent_event('tool_start', payload)
+        if not info:
+            continue
+        tool_id = payload.get('tool_id') or ''
+        finished = (row['agent'], tool_id) in done
+        outcome = next((r.get('payload') or {} for r in recent if r['type'] == 'tool_result'
+                        and r['agent'] == row['agent'] and (r.get('payload') or {}).get('tool_id') == tool_id), None)
+        failed = bool(outcome and (outcome.get('is_error') or outcome.get('status') == 'error'))
+        subagents.append(dict(agent=core.agent_name(row['agent']), time=time_label(row.get('timestamp')),
+                              summary=compact(info['summary'], 150),
+                              status='失敗' if failed else ('已完成' if finished else '進行中')))
+        if len(subagents) >= 12:
+            break
     state = run.snapshot() if run else None
     task_id = state['task_id'] if state else core.current_task_id
     events = core.store.query("SELECT * FROM events WHERE task_id=? AND type='orchestration' "
                               "ORDER BY timestamp DESC,rowid DESC LIMIT 120", (task_id,)) if task_id else []
     events = [e for e in events if not state or e.get('payload', {}).get('run_id') == state['run_id']]
     project = core.get_project(state['project_id']) if state and state['project_id'] else None
-    return dict(run=state, roles=roles, events=events[:10],
+    return dict(run=state, roles=roles, events=events[:10], subagents=subagents,
                 project=compact((project or {}).get('name')) or '各 Agent 獨立 Project')
 
 
@@ -106,8 +139,9 @@ class RoleCard(QFrame):
                     '實作 / 回報' if row['agent'] == run['implementer'] else '複核 / 第二意見')
         self.duty.setText('目前負責 · ' + run['stage'] if current else duty + ' · ' + participation)
         self.context.setText(row['project'] + '\n' + row['task'])
-        self.session.setText(row['session'])
-        self.session.setToolTip('Session ID：' + (row['session_id'] or '無'))
+        self.session.setText(row['session'] + ('\n模型：' + row['model'] if row.get('model') else ''))
+        self.session.setToolTip('Session ID：' + (row['session_id'] or '無') +
+                                ('\n模型：' + row['model'] if row.get('model') else ''))
         self.action.setText('檢視待核准項目 →' if row['approvals'] else '開啟對話 →')
         self.setStyleSheet('' if desktop else f'QFrame#monitor_role_{row["agent"]} {{ border-top: 2px solid {color}; }}')
 
@@ -171,6 +205,12 @@ class MonitorDashboard(QScrollArea):
         self.timeline.setProperty('terminal', True)
         self.timeline.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.box.addWidget(self.timeline)
+        self.box.addWidget(text('04 / SUBAGENTS    子代理派工軌跡', 'section'))
+        self.subagents = text('', 'body')
+        self.subagents.setObjectName('monitor_log')
+        self.subagents.setProperty('terminal', True)
+        self.subagents.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.box.addWidget(self.subagents)
         self.box.addStretch()
         self.console_style = '''
             QScrollArea#monitor_dashboard, QWidget#monitor_body { background: #080d0c; }
@@ -272,6 +312,10 @@ class MonitorDashboard(QScrollArea):
         entries = snapshot['events']
         self.timeline.setText(('本次執行\n\n' if run else '目前任務的歷史紀錄（未自動恢復執行）\n\n') + '\n\n'.join(time_label(e.get('timestamp')) + '   ' + compact(e.get('summary') or e.get('payload', {}).get('content'), 180) for e in entries)
                               if entries else '目前沒有交接紀錄。啟動後會記錄派工、驗收與停止原因。')
+        subs = snapshot.get('subagents') or []
+        self.subagents.setText('\n'.join(f"{row['time']}   {row['agent']} → {row['summary']}   [{row['status']}]"
+                                         for row in subs) if subs else
+                               '尚無子代理派工紀錄。任何 Agent 呼叫 Task／delegate_task 派子代理時，這裡會顯示派工目標與狀態。')
 
 class AgentRail(QScrollArea):
     """Local status projection beside the existing live conversation widgets."""

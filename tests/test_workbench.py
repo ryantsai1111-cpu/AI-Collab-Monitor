@@ -38,7 +38,7 @@ class WorkbenchTests(unittest.TestCase):
         bindings = {agent: self.core.agent_task(agent) for agent in original}
         for agent, panel in original.items():
             panel.input.setPlainText(agent + ' retained draft')
-        self.window.resize(1800, 1000)
+        self.window.resize(1800 + 300 * (len(fixtures.AGENTS) - 4), 1000)
         self.window.layout_mode.setCurrentIndex(self.window.layout_mode.findData('Three panes'))
         self.fixture.settle()
         self.assertTrue(all(panel.isVisible() for panel in original.values()))

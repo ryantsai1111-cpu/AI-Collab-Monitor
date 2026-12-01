@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from ..presentation import project_label, task_label, compact
 from .. import approvals, playbooks
+from ..agents import PROVIDERS
 from ..orchestrator import Orchestrator
 from ..monitor import AgentRail, MonitorDashboard, collect_snapshot
 from ..theme import SPACE, build_style, console_palette, desktop_palette, metal_palette
@@ -56,7 +57,7 @@ from .agent_panel import AgentPanel, ROLE_LABELS, ROLE_NAMES
 
 # Same folder as run.py: the monitor lives inside the repository, not on the Desktop.
 LEGACY_MONITOR_ROOT = str(Path(__file__).resolve().parents[2] / "AI-Collab-Monitor")
-AGENTS = ("claude", "dot", "codex", "local")
+AGENTS = PROVIDERS
 STATUSES = ("NEW", "PLANNING", "REVIEWING", "READY", "IMPLEMENTING", "VERIFYING",
             "WAITING_USER", "BLOCKED", "DONE", "FAILED", "CANCELLED")
 
@@ -757,7 +758,7 @@ class MainWindow(QMainWindow):
         form = QFormLayout(dialog)
         provider = QComboBox()
         provider.setObjectName('new_agent_provider')
-        for key in ('claude', 'codex', 'local'):
+        for key in ('claude', 'codex', 'local', 'cursor', 'grok'):
             provider.addItem(ROLE_NAMES[key], key)
         name = QLineEdit()
         name.setObjectName('new_agent_name')
@@ -2357,6 +2358,27 @@ class MainWindow(QMainWindow):
             trigger.setEnabled(True)
         self.run(probe, completed)
 
+    def test_grok_api(self, fields, output, trigger, dialog_state):
+        from ..adapters.grok import GrokAdapter
+        key_env, base_url = fields
+        trigger.setEnabled(False)
+        output.setText('測試中…（只呼叫 GET /models，不建立對話）')
+        def probe():
+            from ..security import redact_text
+            try:
+                candidate = GrokAdapter(lambda *args, **kwargs: None,
+                                        api_key_env=key_env.text().strip() or 'XAI_API_KEY',
+                                        base_url=base_url.text().strip())
+                result = candidate.probe()
+                return f"{result['endpoint']} · 取得 {result['models']} 個模型"
+            except Exception as exc:
+                return redact_text(str(exc))
+        def completed(message):
+            if dialog_state['closed']: return
+            output.setText(message)
+            trigger.setEnabled(True)
+        self.run(probe, completed)
+
     def settings(self, agent=None):
         from ..adapters.hermes import hermes_settings
         requested_agent = agent
@@ -2374,6 +2396,8 @@ class MainWindow(QMainWindow):
         fields = {}
         local_fields = {}
         codex_fields = {}
+        cursor_fields = {}
+        grok_fields = {}
         local_pages = []
         for agent in self.agents:
             form = QFormLayout()
@@ -2388,6 +2412,8 @@ class MainWindow(QMainWindow):
                                    else saved.get("executable", diag.get("executable", "")))
             if self.core.provider(agent) == 'local':
                 executable.setPlaceholderText('留空時自動偵測 Hermes CLI')
+            if self.core.provider(agent) == 'cursor':
+                executable.setPlaceholderText('留空時自動偵測 %LOCALAPPDATA%\\cursor-agent\\versions')
             executable.setObjectName(f"executable_{agent}")
             timeout = QSpinBox()
             timeout.setObjectName(f"timeout_{agent}")
@@ -2476,6 +2502,41 @@ class MainWindow(QMainWindow):
                 form.addRow('核准', approval_policy)
                 form.addRow(label('下次建立或恢復對話生效；目前 thread 的實際權限顯示於面板標頭下方。', True))
                 codex_fields[agent] = (sandbox, approval_policy)
+            if self.core.provider(agent) == 'cursor':
+                mode = QComboBox()
+                mode.setObjectName('cursor_mode_' + agent)
+                for mode_text, mode_value in (('工具全開（headless -p，不逐次核准）', ''),
+                                              ('規劃／唯讀（plan）', 'plan'), ('問答／唯讀（ask）', 'ask')):
+                    mode.addItem(mode_text, mode_value)
+                mode.setCurrentIndex(max(0, mode.findData(saved.get('mode', ''))))
+                cursor_budget = QSpinBox()
+                cursor_budget.setObjectName('cursor_run_budget_' + agent)
+                cursor_budget.setRange(30, 14400)
+                cursor_budget.setValue(int(saved.get('run_budget', 1800)))
+                form.addRow('執行模式', mode)
+                form.addRow('執行預算（秒）', cursor_budget)
+                form.addRow(label('使用官方 cursor-agent CLI（stream-json）。登入由 Cursor CLI 管理，Workspace 不讀取 token；'
+                                  '工具核准由 CLI headless 模式掌控，不支援本視窗逐次核准。模型清單於連線時由 --list-models 取得。', True))
+                cursor_fields[agent] = (mode, cursor_budget)
+            if self.core.provider(agent) == 'grok':
+                key_env = QLineEdit(saved.get('api_key_env', 'XAI_API_KEY'))
+                key_env.setObjectName('grok_key_env_' + agent)
+                base_url = QLineEdit(saved.get('base_url', ''))
+                base_url.setObjectName('grok_base_url_' + agent)
+                base_url.setPlaceholderText('留空使用 https://api.x.ai/v1')
+                form.addRow('API key 環境變數', key_env)
+                form.addRow('API 位置', base_url)
+                form.addRow(label('走 xAI 官方 OpenAI-compatible API。金鑰只從你設定好的環境變數讀取，Workspace 不保存、不寫檔；'
+                                  'Grok Bot 桌面 App 本身無 CLI，無法在此直接操控。', True))
+                test_grok = button('測試連線（GET /models）', lambda: None, 'grok_test')
+                test_grok.setProperty('agent_id', agent)
+                grok_output = label('尚未測試。', True)
+                grok_output.setObjectName('grok_test_result_' + agent)
+                test_grok.clicked.connect(lambda checked=False, values=(key_env, base_url), output=grok_output,
+                                          trigger=test_grok: self.test_grok_api(values, output, trigger, dialog_state))
+                form.addRow(test_grok)
+                form.addRow(grok_output)
+                grok_fields[agent] = (key_env, base_url)
             if self.core.provider(agent) != 'local':
                 form.addRow("逾時（秒）", timeout)
                 form.addRow("預設模型", model)
@@ -2566,6 +2627,14 @@ class MainWindow(QMainWindow):
                 if self.core.provider(agent) == 'local':
                     values.update(self.hermes_field_values(local_fields[agent]))
                     values['harness'] = 'hermes'
+                if self.core.provider(agent) == 'cursor':
+                    cursor_mode, cursor_budget = cursor_fields[agent]
+                    values['mode'] = cursor_mode.currentData() or ''
+                    values['run_budget'] = cursor_budget.value()
+                if self.core.provider(agent) == 'grok':
+                    grok_key_env, grok_base_url = grok_fields[agent]
+                    values['api_key_env'] = grok_key_env.text().strip() or 'XAI_API_KEY'
+                    values['base_url'] = grok_base_url.text().strip()
                 if model.isEnabled():
                     values["default_model"] = model.currentData()
                 if effort.isEnabled():

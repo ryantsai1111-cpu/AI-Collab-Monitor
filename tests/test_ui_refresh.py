@@ -486,7 +486,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
 
     def test_independent_agent_panels_and_flexible_roles(self):
         self.assertEqual(set(AGENTS), set(self.window.panels))
-        self.assertEqual(4, self.window.role_tabs.count())
+        self.assertEqual(len(AGENTS), self.window.role_tabs.count())
         labels = [self.window.role_tabs.tabText(i) for i in range(3)]
         self.assertIn("Claude", labels[0])
         self.assertIn("G8毛", labels[1])
@@ -653,7 +653,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
         self.assertIs(self.window.stack.currentWidget(), self.window.monitor_dashboard)
 
     def test_agent_selectors_and_sidebar_follow_the_same_agent(self):
-        self.window.resize(1800, 1000)
+        self.window.resize(2100, 1000)
         self.window.layout_mode.setCurrentIndex(self.window.layout_mode.findData('Focus'))
         self.settle()
         self.assertTrue(self.window.agent_rail.isVisible())
@@ -946,7 +946,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
         self.assertGreater(visible.scroll.height(), 80)
 
     def test_wide_auto_layout_shows_all_three_transcripts(self):
-        self.window.resize(1650, 950)
+        self.window.resize(1650 + 300 * (len(AGENTS) - 4), 950)
         self.choose_enum(self.window.layout_mode, "Auto")
         self.window.update_workspace_layout()
         self.settle()
@@ -1799,7 +1799,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
         card.copy(False)
         self.assertEqual(text, self.app.clipboard().text())
         forward_labels = [action.text() for action in card.forward_button.menu().actions()]
-        self.assertEqual(["G8毛", "Codex", "Hermes"], forward_labels)
+        self.assertEqual(["G8毛", "Codex", "Hermes", "Cursor", "Grok"], forward_labels)
         self.assert_no_adapter_actions()
 
 

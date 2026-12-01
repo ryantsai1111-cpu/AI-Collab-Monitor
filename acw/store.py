@@ -63,7 +63,7 @@ class Store:
           id TEXT PRIMARY KEY, title TEXT NOT NULL, project_id TEXT REFERENCES projects(id),
           repo TEXT DEFAULT '', branch TEXT DEFAULT '', created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'NEW',
-          claude_session TEXT DEFAULT '', dot_session TEXT DEFAULT '', codex_session TEXT DEFAULT '', local_session TEXT DEFAULT '',
+          claude_session TEXT DEFAULT '', dot_session TEXT DEFAULT '', codex_session TEXT DEFAULT '', local_session TEXT DEFAULT '', cursor_session TEXT DEFAULT '', grok_session TEXT DEFAULT '',
           created_by TEXT DEFAULT 'user', current_owner TEXT DEFAULT 'user', notes TEXT DEFAULT '',
           metadata TEXT DEFAULT '{}');
         CREATE TABLE IF NOT EXISTS sessions (
@@ -98,7 +98,8 @@ class Store:
         CREATE INDEX IF NOT EXISTS tasks_project_status ON tasks(project_id,status,created_at);
         CREATE INDEX IF NOT EXISTS artifacts_task ON artifacts(task_id);
         ''')
-        for table, column in (('projects', 'local_cwd'), ('tasks', 'local_session')):
+        for table, column in (('projects', 'local_cwd'), ('tasks', 'local_session'),
+                              ('tasks', 'cursor_session'), ('tasks', 'grok_session')):
             columns = {row['name'] for row in self.db.execute(f'PRAGMA table_info({table})')}
             if column not in columns:
                 self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT DEFAULT ''")
