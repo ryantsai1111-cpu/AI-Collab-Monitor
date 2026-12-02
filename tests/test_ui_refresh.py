@@ -653,7 +653,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
         self.assertIs(self.window.stack.currentWidget(), self.window.monitor_dashboard)
 
     def test_agent_selectors_and_sidebar_follow_the_same_agent(self):
-        self.window.resize(2100, 1000)
+        self.window.resize(1800 + 300 * (len(AGENTS) - 4), 1000)
         self.window.layout_mode.setCurrentIndex(self.window.layout_mode.findData('Focus'))
         self.settle()
         self.assertTrue(self.window.agent_rail.isVisible())
@@ -1799,7 +1799,7 @@ class WorkspaceUiRefreshTests(unittest.TestCase):
         card.copy(False)
         self.assertEqual(text, self.app.clipboard().text())
         forward_labels = [action.text() for action in card.forward_button.menu().actions()]
-        self.assertEqual(["G8毛", "Codex", "Hermes", "Cursor", "Grok"], forward_labels)
+        self.assertEqual(["G8毛", "Codex", "Hermes", "Cursor", "Grok", "Antigravity"], forward_labels)
         self.assert_no_adapter_actions()
 
 

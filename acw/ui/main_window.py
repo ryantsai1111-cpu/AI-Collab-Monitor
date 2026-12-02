@@ -758,7 +758,7 @@ class MainWindow(QMainWindow):
         form = QFormLayout(dialog)
         provider = QComboBox()
         provider.setObjectName('new_agent_provider')
-        for key in ('claude', 'codex', 'local', 'cursor', 'grok'):
+        for key in ('claude', 'codex', 'local', 'cursor', 'grok', 'agv'):
             provider.addItem(ROLE_NAMES[key], key)
         name = QLineEdit()
         name.setObjectName('new_agent_name')
@@ -2398,6 +2398,7 @@ class MainWindow(QMainWindow):
         codex_fields = {}
         cursor_fields = {}
         grok_fields = {}
+        agv_fields = {}
         local_pages = []
         for agent in self.agents:
             form = QFormLayout()
@@ -2414,6 +2415,8 @@ class MainWindow(QMainWindow):
                 executable.setPlaceholderText('留空時自動偵測 Hermes CLI')
             if self.core.provider(agent) == 'cursor':
                 executable.setPlaceholderText('留空時自動偵測 %LOCALAPPDATA%\\cursor-agent\\versions')
+            if self.core.provider(agent) == 'agv':
+                executable.setPlaceholderText('留空時自動偵測 %LOCALAPPDATA%\\agy\\bin\\agy.exe')
             executable.setObjectName(f"executable_{agent}")
             timeout = QSpinBox()
             timeout.setObjectName(f"timeout_{agent}")
@@ -2537,6 +2540,25 @@ class MainWindow(QMainWindow):
                 form.addRow(test_grok)
                 form.addRow(grok_output)
                 grok_fields[agent] = (key_env, base_url)
+            if self.core.provider(agent) == 'agv':
+                mode = QComboBox()
+                mode.setObjectName('agv_mode_' + agent)
+                for mode_text, mode_value in (('預設（agy request-review，不逐次核准）', ''),
+                                              ('規劃／唯讀（plan）', 'plan'),
+                                              ('自動接受編輯（accept-edits）', 'accept-edits'),
+                                              ('全自動（auto）', 'auto')):
+                    mode.addItem(mode_text, mode_value)
+                mode.setCurrentIndex(max(0, mode.findData(saved.get('mode', ''))))
+                agv_budget = QSpinBox()
+                agv_budget.setObjectName('agv_run_budget_' + agent)
+                agv_budget.setRange(30, 14400)
+                agv_budget.setValue(int(saved.get('run_budget', 1800)))
+                form.addRow('執行模式', mode)
+                form.addRow('執行預算（秒）', agv_budget)
+                form.addRow(label('使用官方 Antigravity CLI（agy headless -p，stream-json）。登入由 agy 金鑰環（Google 登入）管理，'
+                                  'Workspace 不讀取憑證；工具核准由 agy 權限系統掌控，不支援本視窗逐次核准，'
+                                  '「規劃（plan）」為已驗證唯讀模式。模型清單於連線時由 agy models 取得。', True))
+                agv_fields[agent] = (mode, agv_budget)
             if self.core.provider(agent) != 'local':
                 form.addRow("逾時（秒）", timeout)
                 form.addRow("預設模型", model)
@@ -2631,6 +2653,10 @@ class MainWindow(QMainWindow):
                     cursor_mode, cursor_budget = cursor_fields[agent]
                     values['mode'] = cursor_mode.currentData() or ''
                     values['run_budget'] = cursor_budget.value()
+                if self.core.provider(agent) == 'agv':
+                    agv_mode, agv_budget = agv_fields[agent]
+                    values['mode'] = agv_mode.currentData() or ''
+                    values['run_budget'] = agv_budget.value()
                 if self.core.provider(agent) == 'grok':
                     grok_key_env, grok_base_url = grok_fields[agent]
                     values['api_key_env'] = grok_key_env.text().strip() or 'XAI_API_KEY'

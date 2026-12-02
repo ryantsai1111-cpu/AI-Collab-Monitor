@@ -43,7 +43,8 @@ class LocalStoreTests(unittest.TestCase):
                 store = Store(temporary)
                 try:
                     added = (('projects', 'local_cwd'), ('tasks', 'local_session'),
-                             ('tasks', 'cursor_session'), ('tasks', 'grok_session'))
+                             ('tasks', 'cursor_session'), ('tasks', 'grok_session'),
+                             ('tasks', 'agv_session'))
                     for table, new_column in added:
                         columns = [row['name'] for row in store.query(f'PRAGMA table_info({table})')]
                         self.assertEqual(1, columns.count(new_column))

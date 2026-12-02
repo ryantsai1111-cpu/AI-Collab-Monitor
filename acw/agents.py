@@ -4,9 +4,9 @@ from __future__ import annotations
 import re
 from copy import deepcopy
 
-PROVIDERS = ('claude', 'dot', 'codex', 'local', 'cursor', 'grok')
+PROVIDERS = ('claude', 'dot', 'codex', 'local', 'cursor', 'grok', 'agv')
 NAMES = {'claude': 'Claude', 'dot': 'G8毛', 'codex': 'Codex', 'local': 'Hermes',
-         'cursor': 'Cursor', 'grok': 'Grok'}
+         'cursor': 'Cursor', 'grok': 'Grok', 'agv': 'Antigravity'}
 INSTANCE_ID = re.compile(r'agent-[0-9a-f]{32}')
 
 
@@ -22,7 +22,7 @@ def load_instances(value):
                 and row.get('id') == row.get('provider')):
             continue  # base providers are implicit; tolerate duplicates written by older builds
         if (not isinstance(row, dict) or not INSTANCE_ID.fullmatch(str(row.get('id', '')))
-                or row.get('provider') not in ('claude', 'codex', 'local', 'cursor', 'grok')
+                or row.get('provider') not in ('claude', 'codex', 'local', 'cursor', 'grok', 'agv')
                 or not isinstance(row.get('name'), str) or not row['name'].strip()
                 or len(row['name']) > 80 or any(ord(c) < 32 for c in row['name'])):
             raise ValueError('Invalid saved agent instance')
@@ -42,6 +42,8 @@ def make_adapter(provider, emit, settings):
     from .adapters.hermes import HermesAdapter
     options = deepcopy(settings)
     executable = options.pop('executable', '')
+    from .adapters.agv import AgvAdapter
     factory = {'claude': ClaudeAdapter, 'codex': CodexAdapter, 'dot': DotAdapter,
-               'local': HermesAdapter, 'cursor': CursorAdapter, 'grok': GrokAdapter}[provider]
+               'local': HermesAdapter, 'cursor': CursorAdapter, 'grok': GrokAdapter,
+               'agv': AgvAdapter}[provider]
     return factory(emit, executable=executable, **options)

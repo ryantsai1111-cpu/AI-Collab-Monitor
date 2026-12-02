@@ -1,6 +1,6 @@
 # AI Collaboration Workspace
 
-本機桌面程式（Python 3.12 + PySide6），讓多個 AI Agent 各自選擇 project 與 session，並在同一個視窗工作。預設提供下列六個入口，也可按「＋ Agent」新增 Claude、Codex、Hermes、Cursor 或 Grok。連線由使用者觸發；可獨立工作、手動交接，或明確啟動一次有範圍與上限的自動協作：
+本機桌面程式（Python 3.12 + PySide6），讓多個 AI Agent 各自選擇 project 與 session，並在同一個視窗工作。預設提供下列七個入口，也可按「＋ Agent」新增 Claude、Codex、Hermes、Cursor、Grok 或 Antigravity。連線由使用者觸發；可獨立工作、手動交接，或明確啟動一次有範圍與上限的自動協作：
 
 | 角色 | 後端 | 預設職責 |
 | --- | --- | --- |
@@ -10,10 +10,11 @@
 | Hermes（原 Local LLM） | Hermes CLI，沿用其 provider／模型設定 | 第二意見／可選實作者 |
 | Cursor | 官方 Cursor CLI（`cursor-agent` headless，含 274 個可選模型） | 派工／實作（可切 plan/ask 唯讀模式） |
 | Grok | xAI API（OpenAI 相容串流；金鑰只讀環境變數，不保存） | 對話／第二意見（不執行工具） |
+| AGV（Antigravity） | 官方 Antigravity CLI（`agy` headless，共用 Google 登入金鑰環） | 派工／實作（可切 plan 唯讀模式） |
 
 啟動時不連線、不讀取認證、不自動交接、不自動核准。
 
-各 Agent 派子代理（Claude `Task`、Hermes／Codex `delegate_task`、Cursor subagents）的過程會以「⚡ 派工 · 子代理」即時顯示在對話軌跡，協作總覽另有「子代理派工軌跡」區，可見派工目標、使用模型與進行狀態。
+各 Agent 派子代理（Claude `Task`、Hermes／Codex `delegate_task`、Cursor subagents、Antigravity `invoke_subagent`）的過程會以「⚡ 派工 · 子代理」即時顯示在對話軌跡，協作總覽另有「子代理派工軌跡」區，可見派工目標、使用模型與進行狀態。
 
 ## 啟動
 
