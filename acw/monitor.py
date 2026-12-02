@@ -11,7 +11,8 @@ from .theme import MUTED_COLOR, RADIUS, SPACE, desktop_state_color
 
 ROLES = {'claude': ('Claude', '依本次任務分工'), 'codex': ('Codex', '依本次任務分工'),
          'dot': ('G8毛', '可選複核'), 'local': ('Hermes', '可選協作'),
-         'cursor': ('Cursor', '依本次任務分工'), 'grok': ('Grok', '對話／第二意見')}
+         'cursor': ('Cursor', '依本次任務分工'), 'grok': ('Grok', '對話／第二意見'),
+         'agv': ('Antigravity', '依本次任務分工')}
 STATES = {'Connected': '已連線', 'Busy': '執行中', 'Disconnected': '未連線',
           'Offline': '離線', 'Error': '錯誤', 'Blocked': '受阻', 'Connecting': '連線中',
           'Stopping': '停止中', 'Interrupted': '已中斷'}

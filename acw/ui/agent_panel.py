@@ -47,9 +47,9 @@ from .dialogs import NativeSessionDialog, SessionDetailsDialog, SessionHistoryDi
 
 
 ROLE_NAMES = {"claude": "Claude", "dot": "G8毛", "codex": "Codex", "local": "Hermes",
-              "cursor": "Cursor", "grok": "Grok"}
+              "cursor": "Cursor", "grok": "Grok", "agv": "Antigravity"}
 ROLE_LABELS = {"claude": "協作 agent", "dot": "轉接／複核", "codex": "協作 agent", "local": "Hermes agent",
-               "cursor": "協作 agent", "grok": "對話 agent"}
+               "cursor": "協作 agent", "grok": "對話 agent", "agv": "協作 agent"}
 STATE_LABELS = {"Disconnected": "未連線", "Connected": "已連線", "Busy": "處理中", "Connecting": "連線中",
                 "Error": "錯誤", "Blocked": "受阻", "Offline": "離線", "Stopping": "停止中", "Interrupted": "已中斷"}
 

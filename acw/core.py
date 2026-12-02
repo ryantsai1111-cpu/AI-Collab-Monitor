@@ -119,7 +119,7 @@ class WorkspaceCore:
     def create_agent_instance(self,provider,name,*,project_id=None):
         """Register a disconnected instance with a snapshot of provider settings."""
         if self._closed: raise RuntimeError('Workspace is closed')
-        if provider not in ('claude','codex','local','cursor','grok'): raise ValueError('Unsupported agent provider')
+        if provider not in ('claude','codex','local','cursor','grok','agv'): raise ValueError('Unsupported agent provider')
         name=sanitize(str(name)).strip()
         if not name or len(name)>80 or any(ord(c)<32 for c in name): raise ValueError('Invalid agent name')
         if project_id and not self.get_project(project_id): raise ValueError('Unknown project')

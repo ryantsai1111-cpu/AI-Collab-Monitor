@@ -110,7 +110,7 @@ def task_label(task, projects=()):
 # Backends that spawn child agents through a tool call; the dispatch is worth a
 # first-class line in the transcript and the collaboration dashboard.
 SUBAGENT_TOOLS = {'task', 'delegate_task', 'delegate', 'subagent', 'sub_agent',
-                  'spawn_agent', 'spawn_subagent', 'dispatch_subagent'}
+                  'spawn_agent', 'spawn_subagent', 'dispatch_subagent', 'invoke_subagent'}
 
 
 def subagent_event(kind, event):
@@ -131,7 +131,7 @@ def subagent_event(kind, event):
             if row:
                 goals.append(compact(row, 100))
             continue
-        sub = str(row.get('subagent_type') or row.get('agent') or row.get('type') or '').strip()
+        sub = str(row.get('subagent_type') or row.get('type_name') or row.get('agent') or row.get('type') or '').strip()
         if sub:
             heads.append(sub)
         goal = row.get('goal') or row.get('description') or row.get('prompt') or row.get('message') or ''

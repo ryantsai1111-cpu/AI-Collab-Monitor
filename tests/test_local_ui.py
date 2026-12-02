@@ -114,7 +114,7 @@ class LocalUiTests(unittest.TestCase):
         panel = self.window.panels['claude']
         card = MessageCard({'id': 'fixture-message', 'role': 'assistant', 'content': 'Fixture response'}, panel)
         labels = [action.text() for action in card.forward_button.menu().actions()]
-        self.assertEqual(['G8毛', 'Codex', 'Hermes', 'Cursor', 'Grok'], labels)
+        self.assertEqual(['G8毛', 'Codex', 'Hermes', 'Cursor', 'Grok', 'Antigravity'], labels)
         menu = QMenu(self.window)
         self.window.populate_flow_menu(menu)
         self.assertEqual(4, len(menu.actions()))
